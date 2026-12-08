@@ -10,7 +10,12 @@ $reservation = null;
 if ($id) {
     try {
         $pdo = getPdo();
-        $stmt = $pdo->prepare('SELECT * FROM reservations WHERE id = :id');
+        $stmt = $pdo->prepare(
+            'SELECT r.*, h.nom AS hotel_nom, h.etoiles AS hotel_etoiles
+             FROM reservations r
+             LEFT JOIN hotels h ON h.id = r.hotel_id
+             WHERE r.id = :id'
+        );
         $stmt->execute([':id' => $id]);
         $reservation = $stmt->fetch() ?: null;
     } catch (PDOException $e) {
@@ -59,6 +64,10 @@ function e(?string $v): string
                 <tr><th>Email</th><td><?= e($reservation['email']) ?></td></tr>
                 <tr><th>Téléphone</th><td><?= e($reservation['telephone']) ?></td></tr>
                 <tr><th>Destination</th><td><?= e($reservation['destination']) ?></td></tr>
+                <?php if (!empty($reservation['hotel_nom'])): ?>
+                  <tr><th>Hôtel</th><td><?= e($reservation['hotel_nom']) ?>
+                    <span class="text-warning"><?= str_repeat('★', (int)$reservation['hotel_etoiles']) ?></span></td></tr>
+                <?php endif; ?>
                 <tr><th>Arrivée</th><td><?= e(date('d/m/Y', strtotime($reservation['date_arrivee']))) ?></td></tr>
                 <tr><th>Départ</th><td><?= e(date('d/m/Y', strtotime($reservation['date_depart']))) ?></td></tr>
                 <tr><th>Personnes</th><td><?= (int)$reservation['nb_personnes'] ?></td></tr>
@@ -72,7 +81,8 @@ function e(?string $v): string
               Un récapitulatif sera envoyé à <strong><?= e($reservation['email']) ?></strong>.
             </div>
 
-            <a href="index.php" class="btn btn-outline-primary w-100">Nouvelle réservation</a>
+            <a href="reserver.php" class="btn btn-outline-primary w-100 mb-2">Nouvelle réservation</a>
+            <a href="index.php" class="btn btn-link w-100">← Retour à l'accueil</a>
           </div>
         </div>
 
@@ -80,7 +90,7 @@ function e(?string $v): string
         <div class="alert alert-warning">
           <h1 class="h4">Réservation introuvable</h1>
           <p class="mb-3">Aucune réservation ne correspond à cette référence.</p>
-          <a href="index.php" class="btn btn-primary">Retour au formulaire</a>
+          <a href="reserver.php" class="btn btn-primary">Retour au formulaire</a>
         </div>
       <?php endif; ?>
 

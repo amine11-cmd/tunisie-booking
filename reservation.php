@@ -6,7 +6,7 @@ session_start();
 require __DIR__ . '/config.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: index.php');
+    header('Location: reserver.php');
     exit;
 }
 
@@ -23,6 +23,9 @@ $data = [
     'nb_personnes' => (int)($_POST['nb_personnes'] ?? 0),
     'message'      => trim($_POST['message'] ?? ''),
 ];
+
+// Hôtel éventuellement présélectionné depuis l'accueil
+$hotelId = filter_input(INPUT_POST, 'hotel_id', FILTER_VALIDATE_INT) ?: null;
 
 // --- Validation côté serveur ---
 $erreurs = [];
@@ -55,11 +58,26 @@ if ($data['nb_personnes'] < 1 || $data['nb_personnes'] > 20) {
     $erreurs[] = 'Nombre de personnes entre 1 et 20.';
 }
 
+// Vérifier que l'hôtel existe en base
+if ($hotelId !== null) {
+    try {
+        $stmtHotel = getPdo()->prepare('SELECT id FROM hotels WHERE id = :id');
+        $stmtHotel->execute([':id' => $hotelId]);
+        if (!$stmtHotel->fetch()) {
+            $erreurs[] = 'Hôtel inconnu.';
+            $hotelId = null;
+        }
+    } catch (PDOException $e) {
+        $hotelId = null;
+    }
+}
+
 // --- Retour au formulaire si erreurs ---
 if ($erreurs) {
     $_SESSION['erreurs'] = $erreurs;
     $_SESSION['old'] = $data;
-    header('Location: index.php');
+    $cible = 'reserver.php' . ($hotelId ? '?hotel_id=' . $hotelId : '');
+    header('Location: ' . $cible);
     exit;
 }
 
@@ -68,15 +86,16 @@ try {
     $pdo = getPdo();
     $stmt = $pdo->prepare(
         'INSERT INTO reservations
-           (nom, email, telephone, destination, date_arrivee, date_depart, nb_personnes, message)
+           (nom, email, telephone, destination, hotel_id, date_arrivee, date_depart, nb_personnes, message)
          VALUES
-           (:nom, :email, :telephone, :destination, :date_arrivee, :date_depart, :nb_personnes, :message)'
+           (:nom, :email, :telephone, :destination, :hotel_id, :date_arrivee, :date_depart, :nb_personnes, :message)'
     );
     $stmt->execute([
         ':nom'          => $data['nom'],
         ':email'        => $data['email'],
         ':telephone'    => $data['telephone'],
         ':destination'  => $data['destination'],
+        ':hotel_id'     => $hotelId,
         ':date_arrivee' => $data['date_arrivee'],
         ':date_depart'  => $data['date_depart'],
         ':nb_personnes' => $data['nb_personnes'],
